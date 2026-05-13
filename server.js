@@ -25,9 +25,9 @@ app.use(session({
 }));
 
 // ─── Archivos estáticos ───
-app.use(express.static(path.join(__dirname, '../public')));
-app.use('/admin', express.static(path.join(__dirname, '../admin')));
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use('/admin', express.static(path.join(__dirname, 'admin')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ─── Rutas API ───
 app.use('/api/books', booksRouter);
