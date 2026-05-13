@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca | Admin Login</title>
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-card">
+      <div class="login-card__logo">
+        <div class="login-card__logo-icon">📚</div>
+        <div class="login-card__logo-text">Biblio<span>teca</span></div>
+      </div>
+      <p class="login-card__subtitle">Panel de Administración</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label class="form-label" for="username">Usuario</label>
+          <input type="text" class="form-input" id="username" placeholder="Ingresá tu usuario" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Contraseña</label>
+          <input type="password" class="form-input" id="password" placeholder="Ingresá tu contraseña" required autocomplete="current-password">
+        </div>
+        <div id="loginError" class="form-error" style="display:none;margin-bottom:1rem"></div>
+        <button type="submit" class="btn btn--primary" style="width:100%;justify-content:center">Iniciar sesión</button>
+      </form>
+      <p style="text-align:center;margin-top:1.5rem;font-size:0.82rem;color:var(--text-muted)">
+        <a href="/" style="color:var(--accent)">← Volver al sitio</a>
+      </p>
+    </div>
+  </div>
+  <script src="/admin/js/login.js"></script>
+</body>
+</html>

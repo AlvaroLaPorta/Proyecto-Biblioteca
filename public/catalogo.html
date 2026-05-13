@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Catálogo completo de la biblioteca - Buscá y filtrá libros por título, autor, categoría, editorial y edición">
+  <title>Biblioteca | Catálogo</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="navbar">
+    <a href="/" class="navbar__logo">
+      <span class="navbar__logo-icon">📚</span>
+      <span class="navbar__logo-text">Biblio<span>teca</span></span>
+    </a>
+    <ul class="navbar__links" id="navLinks">
+      <li><a href="/" class="navbar__link">Inicio</a></li>
+      <li><a href="/catalogo.html" class="navbar__link active">Catálogo</a></li>
+    </ul>
+    <button class="navbar__hamburger" id="hamburger" aria-label="Menú">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+
+  <main class="catalog-page">
+    <div class="section">
+      <div class="section__header">
+        <h1 class="section__title">Catálogo <span>completo</span></h1>
+        <p class="section__subtitle">Buscá y filtrá entre todos nuestros libros disponibles</p>
+      </div>
+
+      <!-- Filters -->
+      <div class="filters" id="filtersPanel">
+        <div class="filters__row">
+          <div class="filters__group">
+            <label class="filters__label" for="filterTitulo">Título</label>
+            <input type="text" class="filters__input" id="filterTitulo" placeholder="Buscar por título...">
+          </div>
+          <div class="filters__group">
+            <label class="filters__label" for="filterAutor">Autor</label>
+            <input type="text" class="filters__input" id="filterAutor" placeholder="Buscar por autor...">
+          </div>
+          <div class="filters__group">
+            <label class="filters__label" for="filterCategoria">Categoría</label>
+            <select class="filters__select" id="filterCategoria">
+              <option value="">Todas las categorías</option>
+            </select>
+          </div>
+          <div class="filters__group">
+            <label class="filters__label" for="filterEditorial">Editorial</label>
+            <input type="text" class="filters__input" id="filterEditorial" placeholder="Buscar por editorial...">
+          </div>
+          <div class="filters__group">
+            <label class="filters__label" for="filterEdicion">Edición</label>
+            <input type="text" class="filters__input" id="filterEdicion" placeholder="Ej: 1ra, 2da...">
+          </div>
+          <div class="filters__actions">
+            <button class="btn btn--primary btn--small" id="btnSearch">🔍 Buscar</button>
+            <button class="btn btn--secondary btn--small" id="btnClear">Limpiar</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="catalog-results" id="resultsInfo"></p>
+      <div id="catalogBooks" class="books-grid">
+        <div class="loading"><div class="loading__spinner"></div><p>Cargando libros...</p></div>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </main>
+
+  <!-- Book Detail Modal -->
+  <div class="modal-overlay" id="bookModal">
+    <div class="modal">
+      <div class="modal__header">
+        <div>
+          <h3 class="modal__title" id="modalTitle"></h3>
+          <p class="modal__author" id="modalAuthor"></p>
+        </div>
+        <button class="modal__close" id="modalClose">✕</button>
+      </div>
+      <div class="modal__body">
+        <p class="modal__description" id="modalDesc"></p>
+        <div class="modal__details" id="modalDetails"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p class="footer__text">© 2026 <span>Biblioteca</span>. Todos los derechos reservados.</p>
+  </footer>
+
+  <script src="/js/catalogo.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca | Gestión de Libros</title>
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar__logo"><span class="admin-sidebar__logo-icon">📚</span><span class="admin-sidebar__logo-text">Biblio<span>teca</span></span></div>
+      <ul class="admin-sidebar__nav">
+        <li class="admin-sidebar__item"><a href="/admin/dashboard.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">📊</span>Dashboard</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/libros.html" class="admin-sidebar__link active"><span class="admin-sidebar__link-icon">📖</span>Libros</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/usuarios.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">👥</span>Usuarios</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/prestamos.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">🔄</span>Préstamos</a></li>
+      </ul>
+      <div class="admin-sidebar__footer">
+        <div class="admin-sidebar__user"><div><div class="admin-sidebar__user-name" id="adminName">Admin</div><div class="admin-sidebar__user-role">Administrador</div></div></div>
+        <button class="btn btn--secondary btn--small" onclick="logout()" style="width:100%;justify-content:center">Cerrar sesión</button>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <div class="admin-main__header">
+        <h1 class="admin-main__title">Gestión de <span>Libros</span></h1>
+        <button class="btn btn--primary" onclick="openBookForm()">+ Agregar Libro</button>
+      </div>
+      <div class="data-table-container">
+        <div class="data-table-header">
+          <span class="data-table-header__title" id="tableInfo">Cargando...</span>
+          <div class="data-table-header__actions">
+            <input type="text" class="data-table-search" id="searchInput" placeholder="Buscar por título, autor o ISBN...">
+          </div>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Título</th><th>Autor</th><th>Categoría</th><th>Editorial</th><th>Cant.</th><th>Acciones</th></tr></thead>
+          <tbody id="booksTableBody"><tr><td colspan="6"><div class="loading"><div class="loading__spinner"></div></div></td></tr></tbody>
+        </table>
+        <div class="data-table-footer"><span id="paginationInfo"></span><div id="paginationBtns"></div></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal agregar/editar libro -->
+  <div class="modal-overlay" id="bookFormModal">
+    <div class="modal">
+      <div class="modal__header">
+        <span class="modal__header-title" id="bookFormTitle">Agregar Libro</span>
+        <button class="modal__close" onclick="closeBookForm()">✕</button>
+      </div>
+      <div class="modal__body">
+        <form id="bookForm">
+          <input type="hidden" id="bookId">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Título *</label><input type="text" class="form-input" id="bookTitulo" required></div>
+            <div class="form-group"><label class="form-label">Autor</label><input type="text" class="form-input" id="bookAutor"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Editorial</label><input type="text" class="form-input" id="bookEditorial"></div>
+            <div class="form-group"><label class="form-label">Categoría</label><input type="text" class="form-input" id="bookCategoria"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Edición</label><input type="text" class="form-input" id="bookEdicion" placeholder="Ej: 1ra, 2da"></div>
+            <div class="form-group"><label class="form-label">ISBN</label><input type="text" class="form-input" id="bookIsbn"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Año</label><input type="number" class="form-input" id="bookAnio"></div>
+            <div class="form-group"><label class="form-label">Cantidad</label><input type="number" class="form-input" id="bookCantidad" min="1" value="1"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Descripción</label><textarea class="form-textarea" id="bookDescripcion"></textarea></div>
+          <div id="bookFormError" class="form-error" style="display:none"></div>
+        </form>
+      </div>
+      <div class="modal__footer">
+        <button class="btn btn--secondary" onclick="closeBookForm()">Cancelar</button>
+        <button class="btn btn--primary" onclick="saveBook()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/admin/js/libros.js"></script>
+</body>
+</html>
