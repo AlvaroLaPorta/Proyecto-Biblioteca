@@ -229,88 +229,117 @@ async function searchByIsbn() {
   await fetchGoogleBooks(val);
 }
 
-// ─── GOOGLE BOOKS API ─────────────────────────────────────
-// Llamada directa desde el navegador (Google permite CORS desde browsers)
-// El proxy del servidor (/api/admin/isbn-lookup) queda como fallback.
+// ─── BÚSQUEDA DE LIBRO POR ISBN ───────────────────────────
+// Cadena de fuentes:
+//   1. Open Library  (browser, sin límites)
+//   2. Google Books  (browser, puede tener rate limit)
+//   3. Proxy servidor (último recurso)
 
 function showIsbnFound(isbn) {
   showStep('stepIsbnFound');
   document.getElementById('detectedIsbn').textContent = isbn;
-  setStatus('ISBN encontrado — consultando Google Books...', 'scanning');
+  setStatus('Buscando información del libro...', 'scanning');
 }
 
 async function fetchGoogleBooks(isbn) {
   const cleanIsbn = isbn.replace(/[^0-9Xx]/g, '');
 
-  // Intentar llamada directa desde el navegador (Google Books permite CORS)
+  // ── Fuente 1: Open Library (CORS libre, sin rate limit) ──
   try {
-    // Intento 1: búsqueda por ISBN directo
-    let data = await googleBooksQuery(`isbn:${cleanIsbn}`);
-
-    // Intento 2 si no encontró: sin restricción de idioma
-    if (!data && cleanIsbn.length === 13) {
-      data = await googleBooksQuery(`isbn:${cleanIsbn}&maxResults=1`);
-    }
-
-    // Intento 3: búsqueda por ISBN-10 si es ISBN-13
-    if (!data && cleanIsbn.startsWith('978') && cleanIsbn.length === 13) {
-      const isbn10candidate = cleanIsbn.substring(3, 12);
-      data = await googleBooksQuery(`isbn:${isbn10candidate}`);
-    }
-
-    if (data) {
-      populateBookData(normalizeGoogleVolume(data, isbn));
-      setStatus('✅ Libro encontrado en Google Books', 'ready');
+    const book = await fetchOpenLibrary(cleanIsbn);
+    if (book) {
+      populateBookData(book);
+      setStatus('✅ Libro encontrado — Open Library', 'ready');
       return;
     }
-
-    // Si todos los intentos directos fallaron, usar proxy del servidor
-    await fetchGoogleBooksViaProxy(isbn);
-
-  } catch (err) {
-    console.warn('Error en búsqueda directa Google Books:', err.message);
-    await fetchGoogleBooksViaProxy(isbn);
+  } catch (e) {
+    console.warn('Open Library (browser) falló:', e.message);
   }
+
+  // ── Fuente 2: Google Books directo desde browser ─────────
+  try {
+    const item = await googleBooksQuery(`isbn:${cleanIsbn}`);
+    if (item) {
+      populateBookData(normalizeGoogleVolume(item, isbn));
+      setStatus('✅ Libro encontrado — Google Books', 'ready');
+      return;
+    }
+  } catch (e) {
+    console.warn('Google Books (browser) falló:', e.message);
+  }
+
+  // ── Fuente 3: Proxy del servidor (Open Library + Google) ─
+  await fetchViaServerProxy(isbn);
 }
 
-// Hace una sola petición a Google Books y devuelve el primer resultado o null
+// Open Library API — browser
+async function fetchOpenLibrary(cleanIsbn) {
+  const url = `https://openlibrary.org/api/books?bibkeys=ISBN:${cleanIsbn}&format=json&jscmd=data`;
+  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (!res.ok) return null;
+
+  const data = await res.json();
+  const entry = data[`ISBN:${cleanIsbn}`];
+  if (!entry) return null;
+
+  const identifiers = entry.identifiers || {};
+  const isbn13arr   = identifiers.isbn_13 || [];
+  const isbn10arr   = identifiers.isbn_10 || [];
+  const bestIsbn    = isbn13arr[0] || isbn10arr[0] || cleanIsbn;
+  const coverId     = entry.cover ? (entry.cover.large || entry.cover.medium || entry.cover.small || '') : '';
+  const subjects    = (entry.subjects || []).map(s => typeof s === 'string' ? s : s.name || '').filter(Boolean);
+  const yearMatch   = (entry.publish_date || '').match(/\d{4}/);
+
+  return {
+    titulo:      entry.title || '',
+    autor:       (entry.authors || []).map(a => a.name || '').filter(Boolean).join(', '),
+    editorial:   (entry.publishers || []).map(p => p.name || '').filter(Boolean).join(', '),
+    anio:        yearMatch ? parseInt(yearMatch[0]) : null,
+    descripcion: (entry.excerpts || [])[0]?.text || entry.notes || '',
+    categoria:   subjects[0] || '',
+    categorias:  subjects,
+    isbn:        bestIsbn,
+    portada:     coverId,
+    fuente:      'Open Library'
+  };
+}
+
+// Google Books API — browser directo
 async function googleBooksQuery(query) {
   const url = `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=1`;
-  const res = await fetch(url, {
-    headers: { 'Accept': 'application/json' }
-  });
-  if (!res.ok) {
-    if (res.status === 429) throw new Error(`Rate limit de Google Books (429). Intenta en unos segundos.`);
-    return null;
-  }
+  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (res.status === 429) throw new Error('rate-limit');
+  if (!res.ok) return null;
   const data = await res.json();
   return (data.items && data.items.length > 0) ? data.items[0] : null;
 }
 
-// Proxy del servidor como fallback
-async function fetchGoogleBooksViaProxy(isbn) {
+// Proxy del servidor — último recurso
+async function fetchViaServerProxy(isbn) {
   try {
+    setStatus('Consultando servidor...', 'scanning');
     const res = await fetch(`/api/admin/isbn-lookup?isbn=${encodeURIComponent(isbn)}`);
     const data = await res.json();
 
     if (!res.ok) {
       showStep('stepNotFound');
-      document.getElementById('notFoundMsg').textContent = data.error ||
-        `No se encontró información para el ISBN: ${isbn}`;
+      document.getElementById('notFoundMsg').textContent =
+        data.error || `No se encontró información para el ISBN: ${isbn}`;
       setStatus('No encontrado', 'error');
       return;
     }
 
     populateBookData(data.book);
-    setStatus('✅ Libro encontrado (proxy)', 'ready');
+    setStatus(`✅ Libro encontrado — ${data.book.fuente || 'servidor'}`, 'ready');
   } catch (err) {
-    console.error('Error proxy Google Books:', err);
+    console.error('Proxy servidor falló:', err);
     showStep('stepNotFound');
     document.getElementById('notFoundMsg').textContent =
-      'No se pudo contactar Google Books. Puedes completar los datos manualmente.';
+      'No se pudo obtener información del libro. Podés completar los datos manualmente.';
     setStatus('Error de conexión', 'error');
   }
 }
+
 
 // Normaliza la respuesta cruda de Google Books al formato interno
 function normalizeGoogleVolume(item, isbnFallback) {

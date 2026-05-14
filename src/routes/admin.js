@@ -8,7 +8,9 @@ const router = express.Router();
 router.use(requireAdmin);
 
 // ═══════════════════════════════════════════
-//  PROXY GOOGLE BOOKS API
+//  PROXY MULTI-FUENTE: ISBN LOOKUP
+//  Fuente 1: Open Library API  (sin key, sin rate limit)
+//  Fuente 2: Google Books API  (key opcional en .env)
 // ═══════════════════════════════════════════
 
 // GET /api/admin/isbn-lookup?isbn=978XXXXXXXXXX
@@ -16,79 +18,134 @@ router.get('/isbn-lookup', async (req, res) => {
   const { isbn } = req.query;
   if (!isbn) return res.status(400).json({ error: 'El parámetro isbn es requerido' });
 
-  // Limpiar el ISBN: solo dígitos (y X para ISBN-10)
   const cleanIsbn = isbn.replace(/[^0-9Xx]/g, '');
   if (cleanIsbn.length < 10) {
     return res.status(400).json({ error: `ISBN inválido: "${isbn}". Debe tener al menos 10 dígitos.` });
   }
 
+  const HEADERS = {
+    'Accept': 'application/json',
+    'Accept-Language': 'es,en;q=0.9',
+    'User-Agent': 'Mozilla/5.0 (compatible; BibliotecaApp/1.0)'
+  };
+
+  // ── Fuente 1: Open Library ──────────────────────────────
   try {
-    // Opcional: API key desde .env para mayor cuota
-    const apiKey = process.env.GOOGLE_BOOKS_API_KEY ? `&key=${process.env.GOOGLE_BOOKS_API_KEY}` : '';
-    const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}&maxResults=1${apiKey}`;
+    const olUrl = `https://openlibrary.org/api/books?bibkeys=ISBN:${cleanIsbn}&format=json&jscmd=data`;
+    const olRes = await fetch(olUrl, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
 
-    const response = await fetch(url, {
-      headers: {
-        'Accept': 'application/json',
-        'Accept-Language': 'es,en;q=0.9',
-        'User-Agent': 'Mozilla/5.0 (compatible; BibliotecaApp/1.0; +http://localhost)'
-      },
-      signal: AbortSignal.timeout(10000) // 10s timeout
-    });
+    if (olRes.ok) {
+      const olData = await olRes.json();
+      const key = `ISBN:${cleanIsbn}`;
 
-    if (!response.ok) {
-      return res.status(502).json({
-        error: `Google Books respondió con error ${response.status}`,
-        isbn: cleanIsbn
-      });
+      if (olData[key]) {
+        const b = olData[key];
+
+        // Extraer ISBN-13 e ISBN-10
+        const identifiers = b.identifiers || {};
+        const isbn13arr = identifiers.isbn_13 || [];
+        const isbn10arr = identifiers.isbn_10 || [];
+        const bestIsbn = isbn13arr[0] || isbn10arr[0] || cleanIsbn;
+
+        // Portada
+        const coverId = b.cover ? (b.cover.large || b.cover.medium || b.cover.small || '') : '';
+
+        // Categorías (Open Library las llama "subjects")
+        const subjects = (b.subjects || []).map(s => typeof s === 'string' ? s : s.name || '').filter(Boolean);
+
+        // Año de publicación
+        const publishDate = b.publish_date || '';
+        const yearMatch = publishDate.match(/\d{4}/);
+        const anio = yearMatch ? parseInt(yearMatch[0]) : null;
+
+        const book = {
+          titulo:      b.title || '',
+          subtitulo:   b.subtitle || '',
+          autor:       (b.authors || []).map(a => a.name || '').filter(Boolean).join(', '),
+          editorial:   (b.publishers || []).map(p => p.name || '').filter(Boolean).join(', '),
+          anio,
+          descripcion: (b.excerpts || [])[0]?.text || b.notes || '',
+          categoria:   subjects[0] || '',
+          categorias:  subjects.slice(0, 3),
+          isbn:        bestIsbn,
+          isbn13:      isbn13arr[0] || '',
+          isbn10:      isbn10arr[0] || '',
+          portada:     coverId,
+          fuente:      'Open Library'
+        };
+
+        return res.json({ found: true, book });
+      }
     }
+  } catch (olErr) {
+    console.warn('Open Library falló:', olErr.message);
+  }
 
-    const data = await response.json();
+  // ── Fuente 2: Google Books ──────────────────────────────
+  try {
+    const apiKey = process.env.GOOGLE_BOOKS_API_KEY
+      ? `&key=${process.env.GOOGLE_BOOKS_API_KEY}`
+      : '';
+    const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}&maxResults=1${apiKey}`;
+    const gbRes = await fetch(gbUrl, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
 
-    if (!data.items || data.items.length === 0) {
+    if (gbRes.status === 429) {
+      // Rate limit: devolvemos 404 con mensaje claro en vez de 502
       return res.status(404).json({
-        error: 'No se encontró ningún libro con ese ISBN en Google Books',
+        error: 'Google Books está temporalmente bloqueado (rate limit). Open Library tampoco encontró el ISBN. Ingresá los datos manualmente.',
+        isbn: cleanIsbn,
+        fuente: 'none'
+      });
+    }
+
+    if (!gbRes.ok) {
+      return res.status(404).json({
+        error: `No se pudo obtener información del libro (ISBN: ${cleanIsbn}). Ingresá los datos manualmente.`,
         isbn: cleanIsbn
       });
     }
 
-    const v = data.items[0].volumeInfo;
+    const gbData = await gbRes.json();
+    if (!gbData.items || gbData.items.length === 0) {
+      return res.status(404).json({
+        error: `No se encontró ningún libro con ISBN ${cleanIsbn} en Google Books ni Open Library.`,
+        isbn: cleanIsbn
+      });
+    }
 
-    // Normalizar y devolver solo los campos que necesitamos
+    const v = gbData.items[0].volumeInfo;
     const isbn13 = (v.industryIdentifiers || []).find(x => x.type === 'ISBN_13');
     const isbn10 = (v.industryIdentifiers || []).find(x => x.type === 'ISBN_10');
 
     const book = {
       titulo:      v.title || '',
       subtitulo:   v.subtitle || '',
-      autores:     v.authors || [],
       autor:       (v.authors || []).join(', '),
       editorial:   v.publisher || '',
       anio:        v.publishedDate ? parseInt(v.publishedDate.substring(0, 4)) || null : null,
       descripcion: v.description || '',
+      categoria:   (v.categories || [''])[0] || '',
       categorias:  v.categories || [],
-      categoria:   (v.categories || [''])[0],
-      idioma:      v.language || '',
-      paginas:     v.pageCount || null,
-      isbn13:      isbn13 ? isbn13.identifier : cleanIsbn,
-      isbn10:      isbn10 ? isbn10.identifier : '',
       isbn:        isbn13 ? isbn13.identifier : (isbn10 ? isbn10.identifier : cleanIsbn),
+      isbn13:      isbn13 ? isbn13.identifier : '',
+      isbn10:      isbn10 ? isbn10.identifier : '',
       portada:     v.imageLinks
         ? (v.imageLinks.large || v.imageLinks.medium || v.imageLinks.thumbnail || '').replace('http://', 'https://')
         : '',
-      google_id:   data.items[0].id,
-      info_url:    v.infoLink || ''
+      fuente: 'Google Books'
     };
 
-    res.json({ found: true, book, raw: v });
-  } catch (err) {
-    if (err.name === 'TimeoutError') {
-      return res.status(504).json({ error: 'Tiempo de espera agotado al consultar Google Books' });
-    }
-    console.error('Error Google Books lookup:', err);
-    res.status(500).json({ error: 'Error interno al consultar Google Books: ' + err.message });
+    return res.json({ found: true, book });
+
+  } catch (gbErr) {
+    console.error('Google Books también falló:', gbErr.message);
+    return res.status(404).json({
+      error: 'No se pudo obtener información del libro. Ingresá los datos manualmente.',
+      isbn: cleanIsbn
+    });
   }
 });
+
 
 // ═══════════════════════════════════════════
 //  GESTIÓN DE LIBROS
