@@ -1,6 +1,7 @@
-const express = require('express');
+import express from 'express';
+import db from '../database/db.js';
+
 const router = express.Router();
-const db = require('../database/db');
 
 // GET /api/books/featured - Top 10 libros más prestados
 router.get('/featured', (req, res) => {
@@ -123,4 +124,4 @@ router.get('/', (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

@@ -1,11 +1,17 @@
-require('dotenv').config();
-const express = require('express');
-const session = require('express-session');
-const path = require('path');
+import dotenv from 'dotenv';
+dotenv.config();
 
-const booksRouter = require('./routes/books');
-const authRouter = require('./routes/auth');
-const adminRouter = require('./routes/admin');
+import express from 'express';
+import session from 'express-session';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+import booksRouter from './routes/books.js';
+import authRouter from './routes/auth.js';
+import adminRouter from './routes/admin.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -25,9 +31,9 @@ app.use(session({
 }));
 
 // ─── Archivos estáticos ───
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, '../public')));
 app.use('/admin', express.static(path.join(__dirname, 'admin')));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // ─── Rutas API ───
 app.use('/api/books', booksRouter);

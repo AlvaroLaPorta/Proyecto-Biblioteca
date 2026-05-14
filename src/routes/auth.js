@@ -1,7 +1,8 @@
-const express = require('express');
+import express from 'express';
+import bcrypt from 'bcrypt';
+import db from '../database/db.js';
+
 const router = express.Router();
-const bcrypt = require('bcrypt');
-const db = require('../database/db');
 
 // POST /api/auth/login
 router.post('/login', (req, res) => {
@@ -11,7 +12,7 @@ router.post('/login', (req, res) => {
       return res.status(400).json({ error: 'Usuario y contraseña son requeridos' });
     }
 
-    const admin = db.prepare('SELECT * FROM usuarios_admin WHERE username = ?').get(username);
+    const admin = db.prepare('SELECT * FROM empleados WHERE username = ?').get(username);
     if (!admin) {
       return res.status(401).json({ error: 'Credenciales incorrectas' });
     }
@@ -47,4 +48,4 @@ router.get('/check', (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;
