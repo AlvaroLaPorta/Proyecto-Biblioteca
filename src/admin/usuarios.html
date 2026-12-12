@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca | Gestión de Usuarios</title>
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar__logo"><span class="admin-sidebar__logo-icon">📚</span><span class="admin-sidebar__logo-text">Biblio<span>teca</span></span></div>
+      <ul class="admin-sidebar__nav">
+        <li class="admin-sidebar__item"><a href="/admin/dashboard.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">📊</span>Dashboard</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/libros.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">📖</span>Libros</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/scan-isbn.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">📷</span>Escanear ISBN</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/usuarios.html" class="admin-sidebar__link active"><span class="admin-sidebar__link-icon">👥</span>Usuarios</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/prestamos.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">🔄</span>Préstamos</a></li>
+      </ul>
+      <div class="admin-sidebar__footer">
+        <div class="admin-sidebar__user"><div><div class="admin-sidebar__user-name" id="adminName">Admin</div><div class="admin-sidebar__user-role">Administrador</div></div></div>
+        <button class="btn btn--secondary btn--small" onclick="logout()" style="width:100%;justify-content:center">Cerrar sesión</button>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <div class="admin-main__header">
+        <h1 class="admin-main__title">Gestión de <span>Usuarios</span></h1>
+        <button class="btn btn--primary" onclick="openUserForm()">+ Registrar Usuario</button>
+      </div>
+      <div class="data-table-container">
+        <div class="data-table-header">
+          <span class="data-table-header__title" id="tableInfo">Cargando...</span>
+          <div class="data-table-header__actions">
+            <input type="text" class="data-table-search" id="searchInput" placeholder="Buscar por nombre, apellido o DNI...">
+          </div>
+        </div>
+        <table class="data-table">
+          <thead><tr><th>Nombre</th><th>DNI</th><th>Email</th><th>Teléfono</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody id="usersTableBody"><tr><td colspan="6"><div class="loading"><div class="loading__spinner"></div></div></td></tr></tbody>
+        </table>
+        <div class="data-table-footer"><span id="paginationInfo"></span><div id="paginationBtns"></div></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="userFormModal">
+    <div class="modal">
+      <div class="modal__header">
+        <span class="modal__header-title" id="userFormTitle">Registrar Usuario</span>
+        <button class="modal__close" onclick="closeUserForm()">✕</button>
+      </div>
+      <div class="modal__body">
+        <form id="userForm">
+          <input type="hidden" id="userId">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Nombre *</label><input type="text" class="form-input" id="userNombre" required></div>
+            <div class="form-group"><label class="form-label">Apellido *</label><input type="text" class="form-input" id="userApellido" required></div>
+          </div>
+          <div class="form-group"><label class="form-label">DNI *</label><input type="text" class="form-input" id="userDni" required></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Email</label><input type="email" class="form-input" id="userEmail"></div>
+            <div class="form-group"><label class="form-label">Teléfono</label><input type="text" class="form-input" id="userTelefono"></div>
+          </div>
+          <div class="form-group"><label class="form-label">Dirección</label><input type="text" class="form-input" id="userDireccion"></div>
+          <div id="userFormError" class="form-error" style="display:none"></div>
+        </form>
+      </div>
+      <div class="modal__footer">
+        <button class="btn btn--secondary" onclick="closeUserForm()">Cancelar</button>
+        <button class="btn btn--primary" onclick="saveUser()">Guardar</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/admin/js/usuarios.js"></script>
+</body>
+</html>

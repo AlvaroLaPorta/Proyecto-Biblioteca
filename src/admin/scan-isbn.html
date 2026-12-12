@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Biblioteca | Escanear ISBN</title>
+  <link rel="stylesheet" href="/admin/css/admin.css">
+  <link rel="stylesheet" href="/admin/css/scan-isbn.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="admin-sidebar__logo"><span class="admin-sidebar__logo-icon">📚</span><span class="admin-sidebar__logo-text">Biblio<span>teca</span></span></div>
+      <ul class="admin-sidebar__nav">
+        <li class="admin-sidebar__item"><a href="/admin/dashboard.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">📊</span>Dashboard</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/libros.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">📖</span>Libros</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/scan-isbn.html" class="admin-sidebar__link active"><span class="admin-sidebar__link-icon">📷</span>Escanear ISBN</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/usuarios.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">👥</span>Usuarios</a></li>
+        <li class="admin-sidebar__item"><a href="/admin/prestamos.html" class="admin-sidebar__link"><span class="admin-sidebar__link-icon">🔄</span>Préstamos</a></li>
+      </ul>
+      <div class="admin-sidebar__footer">
+        <div class="admin-sidebar__user"><div><div class="admin-sidebar__user-name" id="adminName">Admin</div><div class="admin-sidebar__user-role">Administrador</div></div></div>
+        <button class="btn btn--secondary btn--small" onclick="logout()" style="width:100%;justify-content:center">Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <div class="admin-main__header">
+        <h1 class="admin-main__title">Escanear <span>ISBN</span></h1>
+        <a href="/admin/libros.html" class="btn btn--secondary">← Volver a Libros</a>
+      </div>
+
+      <!-- Scanner Section -->
+      <div class="scanner-wrapper">
+
+        <!-- LEFT: Camera + Controls -->
+        <div class="scanner-panel scanner-panel--camera">
+          <div class="scanner-panel__header">
+            <span class="scanner-panel__title">📷 Cámara</span>
+            <div class="scanner-status" id="scannerStatus">
+              <span class="scanner-status__dot"></span>
+              <span class="scanner-status__text" id="statusText">Iniciando...</span>
+            </div>
+          </div>
+
+          <div class="camera-container" id="cameraContainer">
+            <video id="cameraFeed" autoplay playsinline muted></video>
+            <canvas id="captureCanvas" style="display:none"></canvas>
+
+            <!-- Overlay with scanning frame -->
+            <div class="scan-overlay" id="scanOverlay">
+              <div class="scan-frame">
+                <div class="scan-frame__corner scan-frame__corner--tl"></div>
+                <div class="scan-frame__corner scan-frame__corner--tr"></div>
+                <div class="scan-frame__corner scan-frame__corner--bl"></div>
+                <div class="scan-frame__corner scan-frame__corner--br"></div>
+                <div class="scan-frame__line" id="scanLine"></div>
+              </div>
+              <p class="scan-overlay__hint">Enfoca el ISBN o código de barras dentro del recuadro</p>
+            </div>
+
+            <!-- Preview of captured image -->
+            <div class="capture-preview" id="capturePreview" style="display:none">
+              <img id="capturedImg" alt="Imagen capturada" />
+              <div class="capture-preview__badge">📸 Imagen capturada</div>
+            </div>
+          </div>
+
+          <div class="camera-controls">
+            <button class="btn btn--secondary" id="btnSwitchCamera" onclick="switchCamera()">
+              🔄 Cambiar cámara
+            </button>
+            <button class="btn btn--primary" id="btnCapture" onclick="captureAndScan()">
+              📸 Capturar y Escanear
+            </button>
+            <button class="btn btn--secondary" id="btnRetake" onclick="retake()" style="display:none">
+              🔁 Nueva foto
+            </button>
+          </div>
+
+          <!-- Manual ISBN input -->
+          <div class="manual-isbn">
+            <span class="manual-isbn__label">¿No funciona el OCR? Ingresa el ISBN manualmente:</span>
+            <div class="manual-isbn__row">
+              <input type="text" id="manualIsbn" class="form-input" placeholder="978-0-000-00000-0" />
+              <button class="btn btn--primary" onclick="searchByIsbn()">Buscar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: OCR Result + Book Data -->
+        <div class="scanner-panel scanner-panel--result">
+
+          <!-- OCR Step -->
+          <div class="result-step" id="stepOcr">
+            <div class="result-step__icon">🔍</div>
+            <h3 class="result-step__title">Esperando escaneo</h3>
+            <p class="result-step__desc">Captura una foto del ISBN del libro para comenzar la búsqueda automática.</p>
+          </div>
+
+          <!-- OCR Processing -->
+          <div class="result-step" id="stepProcessing" style="display:none">
+            <div class="ocr-progress">
+              <div class="ocr-progress__spinner"></div>
+              <div>
+                <p class="ocr-progress__title" id="processingTitle">Procesando imagen con OCR...</p>
+                <p class="ocr-progress__sub" id="processingSubtitle">Detectando texto en la imagen</p>
+              </div>
+            </div>
+            <div class="ocr-progress-bar">
+              <div class="ocr-progress-bar__fill" id="ocrProgressFill" style="width:0%"></div>
+            </div>
+            <p class="ocr-progress__percent" id="ocrProgressPct">0%</p>
+          </div>
+
+          <!-- ISBN Found -->
+          <div class="result-step" id="stepIsbnFound" style="display:none">
+            <div class="isbn-found-box">
+              <span class="isbn-found-box__label">ISBN detectado</span>
+              <span class="isbn-found-box__value" id="detectedIsbn">—</span>
+              <button class="btn btn--secondary btn--small" onclick="editIsbn()">✏️ Editar</button>
+            </div>
+            <div id="isbnEditForm" style="display:none">
+              <div class="manual-isbn__row" style="margin-top:0.5rem">
+                <input type="text" id="isbnEditInput" class="form-input" placeholder="ISBN"/>
+                <button class="btn btn--primary btn--small" onclick="confirmIsbnEdit()">✓ OK</button>
+              </div>
+            </div>
+            <div class="ocr-progress" style="margin-top:1rem">
+              <div class="ocr-progress__spinner"></div>
+              <p class="ocr-progress__title">Consultando Google Books...</p>
+            </div>
+          </div>
+
+          <!-- Book Data -->
+          <div id="stepBookData" style="display:none">
+            <div class="book-preview-card">
+              <div class="book-preview-card__cover-wrap">
+                <img class="book-preview-card__cover" id="bookCoverImg" src="" alt="Portada" />
+              </div>
+              <div class="book-preview-card__info">
+                <h2 class="book-preview-card__title" id="bookPreviewTitle">—</h2>
+                <p class="book-preview-card__author" id="bookPreviewAuthor">—</p>
+                <div class="book-preview-card__meta">
+                  <span class="book-preview-meta-item" id="bookPreviewYear"></span>
+                  <span class="book-preview-meta-item" id="bookPreviewPublisher"></span>
+                  <span class="book-preview-meta-item" id="bookPreviewIsbn"></span>
+                </div>
+                <p class="book-preview-card__desc" id="bookPreviewDesc">—</p>
+              </div>
+            </div>
+
+            <!-- Editable form for admin to verify/adjust -->
+            <div class="verify-form">
+              <div class="verify-form__header">
+                <span class="verify-form__title">✅ Verificar datos antes de guardar</span>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Título *</label>
+                  <input type="text" class="form-input" id="vTitulo" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Autor</label>
+                  <input type="text" class="form-input" id="vAutor" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Editorial</label>
+                  <input type="text" class="form-input" id="vEditorial" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Categoría</label>
+                  <input type="text" class="form-input" id="vCategoria" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">ISBN</label>
+                  <input type="text" class="form-input" id="vIsbn" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Año</label>
+                  <input type="number" class="form-input" id="vAnio" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Edición</label>
+                  <input type="text" class="form-input" id="vEdicion" placeholder="Ej: 1ra, 2da" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Cantidad de ejemplares</label>
+                  <input type="number" class="form-input" id="vCantidad" min="1" value="1" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Descripción</label>
+                <textarea class="form-textarea" id="vDescripcion" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label class="form-label">URL de imagen (portada)</label>
+                <input type="text" class="form-input" id="vImagenUrl" />
+              </div>
+              <div id="saveError" class="form-error" style="display:none"></div>
+              <div class="verify-form__actions">
+                <button class="btn btn--secondary" onclick="resetScanner()">🔁 Escanear otro</button>
+                <button class="btn btn--primary" id="btnSaveBook" onclick="saveScannedBook()">
+                  💾 Guardar en catálogo
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Not Found -->
+          <div class="result-step" id="stepNotFound" style="display:none">
+            <div class="result-step__icon">😕</div>
+            <h3 class="result-step__title">Libro no encontrado</h3>
+            <p class="result-step__desc" id="notFoundMsg">No se encontró información para el ISBN escaneado.</p>
+            <div class="not-found-actions">
+              <button class="btn btn--secondary" onclick="resetScanner()">🔁 Intentar de nuevo</button>
+              <button class="btn btn--primary" onclick="addManually()">✍️ Agregar manualmente</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Tesseract.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="/admin/js/scan-isbn.js"></script>
+</body>
+</html>

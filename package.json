@@ -1,0 +1,23 @@
+{
+  "name": "proyecto-biblioteca",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sistema de gestión para biblioteca",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "setup-db": "node src/database/setup.js",
+    "seed": "node src/database/seed.js",
+    "init": "node src/database/setup.js && node src/database/seed.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^12.10.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "sequelize": "^6.37.8",
+    "sqlite3": "^6.0.1"
+  }
+}
